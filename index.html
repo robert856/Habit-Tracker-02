@@ -118,13 +118,8 @@ const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const ago=n=>{const d=today();d.setDate(d.getDate()-n);return key(d)};
 
-function sample(){
- const m=(...n)=>Object.fromEntries(n.map(i=>[ago(i),1]));
- return {updated:0,cats:[
-  {id:uid(),name:'Health',habits:[{id:uid(),name:'Walk',done:m(1,3)},{id:uid(),name:'Lime water',done:m(2)},{id:uid(),name:'Green tea',done:{}},{id:uid(),name:'Apple',done:m(1)}]},
-  {id:uid(),name:'Mind',habits:[{id:uid(),name:'Read 20 pages',done:m(1,2,4)},{id:uid(),name:'Meditate',done:{}}]}
- ]};
-}
+const SEED={"cats":[{"habits":[{"done":{"2026-12-07":1},"id":"f0li973z","name":"walk"},{"done":{},"id":"z6pp8bne","name":"black tea"},{"done":{},"id":"rgr9p7qv","name":"lime water"},{"done":{},"id":"e78jhh3b","name":"apple"},{"done":{},"id":"hqzui9sy","name":"banana"},{"created":"2026-12-07","done":{},"id":"2wzsx2c4","name":"no coke"}],"id":"7xu0bkay","name":"Health"},{"habits":[{"done":{"2026-12-07":1},"id":"x0pzxfkz","name":"read bible"},{"done":{"2026-12-07":1},"id":"774ie0o9","name":"memorize"},{"done":{"2026-12-07":1},"id":"q9yle8tb","name":"Meditate"},{"created":"2026-12-07","done":{},"id":"291wfuel","name":"Atrists Way"},{"created":"2026-12-07","done":{},"id":"gb76de1a","name":"Save the Cat"}],"id":"uwxv5fth","name":"Mind"},{"habits":[{"done":{},"id":"9v8wb2se","name":"Maple Ridge"}],"id":"resu1k9y","name":"Work"},{"habits":[{"created":"2026-12-07","done":{},"id":"9bypi3rb","name":"noodles, apples, black tea, chicken,"}],"id":"f9zzojjv","name":"To do"},{"habits":[{"created":"2026-12-07","done":{},"id":"u8p4owfh","name":"RJWstudio, look at website, add, item"}],"id":"sdg6qd7g","name":"Create"}]};
+function sample(){const d=JSON.parse(JSON.stringify(SEED));d.updated=0;for(const c of d.cats)for(const h of c.habits)if(!h.created)h.created='2026-12-07';return d}
 const valid=s=>s&&Array.isArray(s.cats);
 let S;
 try{const l=JSON.parse(localStorage.getItem(LS));S=valid(l)?l:sample()}catch(e){S=sample()}
