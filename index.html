@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="wm">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -94,6 +94,10 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .year i{border-radius:1px;background:#262626}.year i.on{background:var(--ink)}.year i.fut{background:#1a1a1a}.year i.no{visibility:hidden}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .name,.hname{font-size:16px}
+/* Oak watermark test: remove class="wm" from <html> to turn it off */
+html.wm body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.025;background:url("oak.webp") center 55%/min(94vw,600px) auto no-repeat}
+html.wm .wrap{position:relative;z-index:1}
+html.wm .cat,html.wm .habit:not(.lift):not(.held):not(.editing){background:transparent}
 </style>
 </head>
 <body>
