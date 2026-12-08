@@ -15,3 +15,7 @@ A minimal, black-and-white habit tracker in a single HTML file. Open `index.html
 ## Saving
 
 When opened as a Claude artifact, data syncs to your account. Opened as a plain file, it is saved in the browser's localStorage (key `habit-tracker-v1`).
+
+## Sync between devices (free)
+
+The GitHub Pages version syncs through a free Firebase project (Google sign-in + Firestore). Until `FIREBASE_CONFIG` in `index.html` is filled in, it saves only in the browser. Use **Backup** at the bottom to download your habits as a file, and **Restore** to load one.

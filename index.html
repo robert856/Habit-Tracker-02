@@ -63,6 +63,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .toast button{font-weight:600;height:32.1px;padding:0 7.6px}
 .toast[hidden]{display:none}
 .foot{margin-top:15.3px;font-size:11.6px;color:var(--dim)}
+.bar2{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 14px;align-items:center}
+.bar2 .links{display:flex;gap:14px}.bar2 button{color:var(--dim);font-size:11.6px;padding:6px 0}.bar2 button:hover{color:var(--ink)}.bar2 button[hidden]{display:none}
 .title{font-size:16.1px;font-weight:600;padding:3px 0;text-align:left}
 .seg{display:flex;gap:3px;background:#1e1e1e;border-radius:8.9px;padding:2.2px;margin:-24px 0 21.4px}
 .seg[hidden]{display:none}
@@ -106,7 +108,7 @@ html.wm .cat,html.wm .habit:not(.lift):not(.held):not(.editing){background:trans
  <div class="seg" id="seg" hidden><button data-p="week">Week</button><button data-p="month">Month</button><button data-p="year">Year</button></div>
  <div id="cats"></div>
  <div class="plus" id="plus"><button id="addc">+ Category</button></div>
- <div class="foot" id="status"></div>
+ <div class="foot bar2"><span id="status"></span><span class="links"><button id="signin" hidden>Sign in to sync</button><button id="backup">Backup</button><button id="restore">Restore</button></span><input type="file" id="file" accept=".json,application/json" hidden></div>
 </div>
 <div class="sheet" id="sheet" hidden></div>
 <div class="toast" id="toast" hidden><span id="tmsg"></span><button id="undo">Undo</button></div>
@@ -128,11 +130,11 @@ try{const l=JSON.parse(localStorage.getItem(LS));S=valid(l)?l:sample()}catch(e){
 let view='today',period='month',detail=null,calM=null,renaming=null,dbDoc=null,saving=false,again=false,timer=null,lastUndo=null,drag=null,press=null,noClickUntil=0,lastTouch=0;
 const $=id=>document.getElementById(id);
 
-/* ---------- saving: the account copy wins; this device's copy only wins if it holds edits not yet sent ---------- */
-const PEND=LS+'-pending',VER='v17';
+/* ---------- saving & sync (Firebase, see the module script below) ---------- */
+const PEND=LS+'-pending',VER='v18';
 const pending=v=>{try{v?localStorage.setItem(PEND,'1'):localStorage.removeItem(PEND)}catch(e){}};
 const isPending=()=>{try{return localStorage.getItem(PEND)==='1'}catch(e){return false}};
-let synced=false;
+let cloud=null,synced=false;
 function status(t){$('status').textContent=t+' · '+VER}
 status('Saved on this device only');
 function save(){
@@ -142,35 +144,43 @@ function save(){
  clearTimeout(timer);timer=setTimeout(push,500);
 }
 async function push(){
- if(!dbDoc)return;
+ if(!cloud)return;
  if(saving){again=true;return}
  saving=true;
- try{await dbDoc.set(JSON.parse(JSON.stringify(S)));if(!again)pending(false);status('Synced')}
+ try{await cloud.save(JSON.parse(JSON.stringify(S)));if(!again)pending(false);status('Synced')}
  catch(e){status('Not synced: saved on this device only')}
  saving=false;if(again){again=false;push()}
 }
-(async()=>{
- try{
-  const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
-  const id=db&&user?await user.id():null;
-  if(!id){status('Not signed in: saved on this device only');return}
-  const ref=db.collection('data/users/'+id).doc('tracker');
-  dbDoc=ref;
-  /* live: changes made on another device arrive here within a second or two */
-  ref.onSnapshot(snap=>{
-   if(snap.metadata.hasPendingWrites)return;
-   const r=snap.exists?snap.data():null;
-   if(!synced&&!snap.metadata.fromCache){
-    synced=true;
-    if(isPending()||!valid(r))push();          /* this device has unsent edits (or the account is empty): send them */
-    else adopt(r);                             /* otherwise the account copy always wins */
-    if(!isPending())status('Synced');
-    return;
-   }
-   applyRemote(r);
-  },()=>status('Live sync paused. Reload to reconnect'));
- }catch(e){status('Not signed in: saved on this device only')}
-})();
+/* called by the Firebase module */
+window.HT={
+ status,
+ signedIn(api){cloud=api;synced=false;$('signin').hidden=true;status('Connecting…')},
+ signedOut(canSignIn){cloud=null;synced=false;$('signin').hidden=!canSignIn;status(canSignIn?'Not signed in: saved on this device only':'Saved on this device only')},
+ remote(r,fromCache){
+  if(!synced&&!fromCache){
+   synced=true;
+   if(isPending()||!valid(r)||(S.updated||0)>(r.updated||0))push();   /* cloud empty, unsent edits, or this device is newer: upload */
+   else adopt(r);                      /* otherwise the cloud copy wins */
+   if(!isPending())status('Synced');
+   return;
+  }
+  if(synced)applyRemote(r);
+ }
+};
+$('signin').onclick=()=>window.HTsignIn&&window.HTsignIn();
+
+/* ---------- backup & restore ---------- */
+$('backup').onclick=()=>{
+ const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='habits-backup-'+ago(0)+'.json';
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const r=JSON.parse(await f.text());if(!valid(r))throw 0;const u=snap();S=r;save();render();toast('Restored backup',u)}
+ catch(err){toast('That file is not a habits backup',null)}
+};
 
 /* ---------- apply changes from other devices ---------- */
 let incoming=null;
@@ -389,6 +399,33 @@ $('sheet').addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&detail)closeDetail()});
 
 render();
+}
+</script>
+<script type="module">
+/* ---------- Firebase: free Google sign-in + live sync ---------- */
+const FIREBASE_CONFIG=null; /* paste the config object from the Firebase console here */
+if(!FIREBASE_CONFIG){window.HT.signedOut(false)}else{
+ const V='10.14.1',B='https://www.gstatic.com/firebasejs/'+V+'/';
+ try{
+  const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,setPersistence,browserLocalPersistence},{getFirestore,doc,setDoc,onSnapshot}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+  const app=initializeApp(FIREBASE_CONFIG),auth=getAuth(app),db=getFirestore(app);
+  await setPersistence(auth,browserLocalPersistence);
+  getRedirectResult(auth).catch(()=>{});
+  const provider=new GoogleAuthProvider();
+  window.HTsignIn=()=>signInWithPopup(auth,provider).catch(e=>{if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'))signInWithRedirect(auth,provider);else window.HT.status('Sign-in failed. Try again')});
+  let unsub=null;
+  onAuthStateChanged(auth,user=>{
+   if(unsub){unsub();unsub=null}
+   if(!user){window.HT.signedOut(true);return}
+   const ref=doc(db,'users',user.uid);
+   window.HT.signedIn({save:data=>setDoc(ref,{tracker:JSON.stringify(data),updated:data.updated||0})});
+   unsub=onSnapshot(ref,{includeMetadataChanges:false},snap=>{
+    if(snap.metadata.hasPendingWrites)return;
+    let r=null;try{r=snap.exists()?JSON.parse(snap.data().tracker):null}catch(e){}
+    window.HT.remote(r,snap.metadata.fromCache);
+   },()=>window.HT.status('Live sync paused. Reload to reconnect'));
+  });
+ }catch(e){window.HT.signedOut(false);window.HT.status('Sync unavailable: saved on this device only')}
 }
 </script>
 </body>
