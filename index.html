@@ -128,45 +128,60 @@ try{const l=JSON.parse(localStorage.getItem(LS));S=valid(l)?l:sample()}catch(e){
 let view='today',period='month',detail=null,calM=null,renaming=null,dbDoc=null,saving=false,again=false,timer=null,lastUndo=null,drag=null,press=null,noClickUntil=0,lastTouch=0;
 const $=id=>document.getElementById(id);
 
-/* ---------- saving ---------- */
+/* ---------- saving: the account copy wins; this device's copy only wins if it holds edits not yet sent ---------- */
+const PEND=LS+'-pending',VER='v17';
+const pending=v=>{try{v?localStorage.setItem(PEND,'1'):localStorage.removeItem(PEND)}catch(e){}};
+const isPending=()=>{try{return localStorage.getItem(PEND)==='1'}catch(e){return false}};
+let synced=false;
+function status(t){$('status').textContent=t+' · '+VER}
+status('Saved on this device only');
 function save(){
  S.updated=Date.now();
  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
- clearTimeout(timer);timer=setTimeout(push,700);
+ pending(true);
+ clearTimeout(timer);timer=setTimeout(push,500);
 }
 async function push(){
  if(!dbDoc)return;
  if(saving){again=true;return}
  saving=true;
- try{await dbDoc.set(JSON.parse(JSON.stringify(S)));$('status').textContent=''}
- catch(e){$('status').textContent='Saved on this device only'}
+ try{await dbDoc.set(JSON.parse(JSON.stringify(S)));if(!again)pending(false);status('Synced')}
+ catch(e){status('Not synced: saved on this device only')}
  saving=false;if(again){again=false;push()}
 }
 (async()=>{
  try{
   const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
   const id=db&&user?await user.id():null;
-  if(!id)return;
+  if(!id){status('Not signed in: saved on this device only');return}
   const ref=db.collection('data/users/'+id).doc('tracker');
-  dbDoc=ref;let first=true;
+  dbDoc=ref;
   /* live: changes made on another device arrive here within a second or two */
   ref.onSnapshot(snap=>{
+   if(snap.metadata.hasPendingWrites)return;
    const r=snap.exists?snap.data():null;
-   if(first&&!snap.metadata.fromCache){first=false;if(!(valid(r)&&(r.updated||0)>=(S.updated||0))&&S.updated)push()}
-   if(!snap.metadata.hasPendingWrites)applyRemote(r);
-  },()=>{$('status').textContent='Live sync paused. Reload to reconnect.'});
- }catch(e){}
+   if(!synced&&!snap.metadata.fromCache){
+    synced=true;
+    if(isPending()||!valid(r))push();          /* this device has unsent edits (or the account is empty): send them */
+    else adopt(r);                             /* otherwise the account copy always wins */
+    if(!isPending())status('Synced');
+    return;
+   }
+   applyRemote(r);
+  },()=>status('Live sync paused. Reload to reconnect'));
+ }catch(e){status('Not signed in: saved on this device only')}
 })();
 
 /* ---------- apply changes from other devices ---------- */
 let incoming=null;
-function applyRemote(r){
- if(!valid(r)||(r.updated||0)<=(S.updated||0))return;
+function adopt(r){
+ if(!valid(r))return;
  if(drag||renaming||press){incoming=r;return}
  S=JSON.parse(JSON.stringify(r));try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
  render();if(detail)renderSheet();
 }
-setInterval(()=>{if(incoming&&!drag&&!renaming&&!press){const r=incoming;incoming=null;applyRemote(r)}},800);
+function applyRemote(r){if(valid(r)&&(r.updated||0)>(S.updated||0))adopt(r)}
+setInterval(()=>{if(incoming&&!drag&&!renaming&&!press){const r=incoming;incoming=null;adopt(r)}},800);
 
 /* ---------- render ---------- */
 /* ---------- stats ---------- */
