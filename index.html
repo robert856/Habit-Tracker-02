@@ -148,12 +148,25 @@ async function push(){
   const id=db&&user?await user.id():null;
   if(!id)return;
   const ref=db.collection('data/users/'+id).doc('tracker');
-  const snap=await ref.get();dbDoc=ref;
-  const r=snap.exists?snap.data():null;
-  if(valid(r)&&(r.updated||0)>=(S.updated||0)){S=JSON.parse(JSON.stringify(r));try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(!drag&&!renaming)render()}
-  else if(S.updated)push();
+  dbDoc=ref;let first=true;
+  /* live: changes made on another device arrive here within a second or two */
+  ref.onSnapshot(snap=>{
+   const r=snap.exists?snap.data():null;
+   if(first&&!snap.metadata.fromCache){first=false;if(!(valid(r)&&(r.updated||0)>=(S.updated||0))&&S.updated)push()}
+   if(!snap.metadata.hasPendingWrites)applyRemote(r);
+  },()=>{$('status').textContent='Live sync paused. Reload to reconnect.'});
  }catch(e){}
 })();
+
+/* ---------- apply changes from other devices ---------- */
+let incoming=null;
+function applyRemote(r){
+ if(!valid(r)||(r.updated||0)<=(S.updated||0))return;
+ if(drag||renaming||press){incoming=r;return}
+ S=JSON.parse(JSON.stringify(r));try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+ render();if(detail)renderSheet();
+}
+setInterval(()=>{if(incoming&&!drag&&!renaming&&!press){const r=incoming;incoming=null;applyRemote(r)}},800);
 
 /* ---------- render ---------- */
 /* ---------- stats ---------- */
