@@ -403,7 +403,14 @@ render();
 </script>
 <script type="module">
 /* ---------- Firebase: free Google sign-in + live sync ---------- */
-const FIREBASE_CONFIG=null; /* paste the config object from the Firebase console here */
+const FIREBASE_CONFIG={ /* free Firebase project habit-tracker-02 (public web config, not a secret) */
+ apiKey:"AIzaSyDmODFQFfsn7ZMX7TnnHzIp820i9JTCqdo",
+ authDomain:"habit-tracker-02-c4902.firebaseapp.com",
+ projectId:"habit-tracker-02-c4902",
+ storageBucket:"habit-tracker-02-c4902.firebasestorage.app",
+ messagingSenderId:"676806886682",
+ appId:"1:676806886682:web:e511228f49f92f4fd458a3"
+};
 if(!FIREBASE_CONFIG){window.HT.signedOut(false)}else{
  const V='10.14.1',B='https://www.gstatic.com/firebasejs/'+V+'/';
  try{
