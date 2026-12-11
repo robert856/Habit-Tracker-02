@@ -104,20 +104,16 @@ html.wm .wrap{position:relative;z-index:1}
 .vlabel{font-size:12.5px;color:var(--mute)}
 .verse{display:block;border-bottom:1px solid var(--line)}
 .vtop{display:flex;align-items:center;gap:12px;min-height:44px}
-.vref{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;font-size:16px;padding:8px 0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:6px}
-.vref>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vref{flex:1 1 auto;min-width:0;text-align:left;font-size:16px;padding:9px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:6px}
 .vref.held{background:var(--hi)}
-.chev{flex:none;width:17px;height:17px;display:grid;place-items:center;color:var(--mute);font-size:16px;line-height:1;transition:transform .15s}
-.verse.expanded .chev{transform:rotate(90deg)}
-.vdots{flex:none;display:grid;gap:3px;justify-items:end;padding:6px 0}
+.vdots{flex:none;display:grid;gap:5px;justify-items:end;padding:10px 0;margin-right:-3px;cursor:pointer}
 .vday,.vweek{display:flex}
-.vday button{width:15px;height:18px;display:grid;place-items:center}
-.vday i{width:7px;height:7px;border-radius:50%;border:1.2px solid var(--mute);transition:background .15s}
-.vday .on i,.verse.full .vday i{background:var(--ink);border-color:var(--ink)}
-.vweek span{width:15px;height:6px;display:grid;place-items:center}
-.vweek i{width:4px;height:4px;border-radius:50%;background:var(--dim)}
-.vweek .on i{background:var(--ink);width:5px;height:5px}.vweek .fut i{background:#2a2a2a}
-.vtext{display:block;color:var(--mute);font-size:14px;line-height:1.6;padding:0 0 14px 29px;white-space:pre-wrap}
+.vday span,.vweek span{width:9.8px;height:5px;display:grid;place-items:center}
+.vday i,.vweek i{width:3.6px;height:3.6px;border-radius:50%;background:var(--dim)}
+.vday .on i,.vweek .on i{background:var(--ink);width:4.4px;height:4.4px}
+.vweek .fut i{background:#2a2a2a}
+.vdots:hover i{background:#666}.vdots:hover .on i{background:var(--ink)}
+.vtext{display:block;color:var(--mute);font-size:14px;line-height:1.6;padding:0 0 14px;white-space:pre-wrap}
 .vedit{display:grid;gap:8px;padding:10px 0 12px}
 .vedit input,.vedit textarea{width:100%;background:#1b1b1b;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:16px;color:var(--ink)}
 .vedit textarea{min-height:90px;resize:vertical;font-size:14px;line-height:1.5}
@@ -156,7 +152,7 @@ let view='today',period='month',detail=null,calM=null,renaming=null,dbDoc=null,s
 const $=id=>document.getElementById(id);
 
 /* ---------- saving & sync (Firebase, see the module script below) ---------- */
-const PEND=LS+'-pending',VER='v20';
+const PEND=LS+'-pending',VER='v21';
 const pending=v=>{try{v?localStorage.setItem(PEND,'1'):localStorage.removeItem(PEND)}catch(e){}};
 const isPending=()=>{try{return localStorage.getItem(PEND)==='1'}catch(e){return false}};
 let cloud=null,synced=false;
@@ -333,10 +329,10 @@ function renderVerses(){
   if(vEditing===v.id)return `<li class="verse editing" data-vid="${esc(v.id)}"><div class="vedit"><input class="vrefin" value="${esc(v.ref)}" placeholder="Reference, e.g. John 3:16" aria-label="Verse reference"><textarea class="vtextin" placeholder="Verse text" aria-label="Verse text">${esc(v.text)}</textarea><div class="row"><button data-vact="del">Delete</button><button data-vact="done">Done</button></div></div></li>`;
   const c=(v.done||{})[tk]||0;
   return `<li class="verse${v.open?' expanded':''}${c>=7?' full':''}" data-vid="${esc(v.id)}"><div class="vtop">
-   <button class="vref" data-vact="toggle" aria-expanded="${!!v.open}"><span class="chev">›</span><span>${esc(v.ref)||'Untitled verse'}</span></button>
-   <div class="vdots"><div class="vday">${[1,2,3,4,5,6,7].map(n=>`<button data-vact="dot" data-n="${n}" class="${c>=n?'on':''}" aria-label="Said ${n} of 7 times today"><i></i></button>`).join('')}</div>
-   <div class="vweek">${week.map((k,i)=>{const d=((v.done||{})[k]||0)>=7;return `<span class="${d?'on':k>tk?'fut':''}" title="${DN[i]}${d?': all 7':''}"><i></i></span>`}).join('')}</div></div>
-  </div>${v.open?`<div class="vtext">${esc(v.text)||'No verse text yet. Hold or double-click the reference to add it.'}</div>`:''}</li>`}).join('')}</ul><button class="add" data-vact="add" aria-label="Add verse">+</button>`;
+   <button class="vref" data-vact="toggle" aria-expanded="${!!v.open}">${esc(v.ref)||'Untitled verse'}</button>
+   <button class="vdots" data-vact="tick" aria-label="Said ${c} of 7 times today. Tap to add one."><div class="vday">${[1,2,3,4,5,6,7].map(n=>`<span class="${c>=n?'on':''}"><i></i></span>`).join('')}</div>
+   <div class="vweek">${week.map((k,i)=>{const d=((v.done||{})[k]||0)>=7;return `<span class="${d?'on':k>tk?'fut':''}" title="${DN[i]}${d?': all 7':''}"><i></i></span>`}).join('')}</div></button>
+  </div>${v.open?`<div class="vtext">${esc(v.text)||'No verse text yet. Hold the reference to add it.'}</div>`:''}</li>`}).join('')}</ul><button class="add" data-vact="add" aria-label="Add verse">+</button>`;
  if(vEditing){const i=el.querySelector('.vrefin');if(i&&document.activeElement?.closest?.('.vedit')==null){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
 }
 function vDone(){const v=vList().find(x=>x.id===vEditing);vEditing=null;if(v&&!v.ref.trim()&&!v.text.trim())S.verses=vList().filter(x=>x!==v);save();render()}
@@ -346,7 +342,7 @@ $('verses').addEventListener('click',e=>{
  const a=b.dataset.vact,v=vOf(b),tk=ago(0);
  if(a==='add'){if(vEditing)vDone();const n={id:uid(),ref:'',text:'',open:true,done:{}};vList().push(n);vEditing=n.id;render()}
  else if(a==='toggle'){v.open=!v.open;save();render()}
- else if(a==='dot'){const n=+b.dataset.n,c=(v.done||(v.done={}))[tk]||0,nc=c>=n?n-1:n;if(nc)v.done[tk]=nc;else delete v.done[tk];save();render()}
+ else if(a==='tick'){const c=(v.done||(v.done={}))[tk]||0;if(c>=7){toast(`${v.ref||'Verse'}: all 7 done today`,null);return}const u=JSON.stringify(S.verses);v.done[tk]=c+1;save();render();toast(`${v.ref||'Verse'}: ${c+1} of 7`,null);lastVerseUndo=u}
  else if(a==='done')vDone();
  else if(a==='del'){const u=JSON.stringify(S.verses);S.verses=vList().filter(x=>x!==v);vEditing=null;save();render();toast(`Deleted ${v.ref||'verse'}`,null);lastVerseUndo=u}
 });
