@@ -102,22 +102,22 @@ html.wm .wrap{position:relative;z-index:1}
 /* ---------- verses ---------- */
 .vsec{margin-bottom:24px}.vsec:empty{display:none}
 .vlabel{font-size:12.5px;color:var(--mute)}
-.verse{border-bottom:1px solid var(--line)}
-.vtop{display:flex;align-items:center;gap:10px;min-height:46px}
-.vref{flex:1;display:flex;align-items:center;gap:8px;text-align:left;font-size:16px;padding:6px 0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:6px}
+.verse{display:block;border-bottom:1px solid var(--line)}
+.vtop{display:flex;align-items:center;gap:12px;min-height:44px}
+.vref{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;font-size:16px;padding:8px 0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:6px}
+.vref>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vref.held{background:var(--hi)}
-.chev{flex:none;width:12px;color:var(--dim);font-size:15px;line-height:1;transition:transform .15s}
-.verse.open .chev{transform:rotate(90deg)}
-.vdots{flex:none;display:grid;gap:1px;justify-items:end}
+.chev{flex:none;width:17px;height:17px;display:grid;place-items:center;color:var(--mute);font-size:16px;line-height:1;transition:transform .15s}
+.verse.expanded .chev{transform:rotate(90deg)}
+.vdots{flex:none;display:grid;gap:3px;justify-items:end;padding:6px 0}
 .vday,.vweek{display:flex}
-.vday button{width:20px;height:22px;display:grid;place-items:center}
-.vday i{width:9px;height:9px;border-radius:50%;border:1.3px solid var(--mute);transition:background .15s}
-.vday .on i{background:var(--ink);border-color:var(--ink)}
-.verse.full .vday i{background:var(--ink);border-color:var(--ink)}
-.vweek span{width:20px;height:9px;display:grid;place-items:center}
+.vday button{width:15px;height:18px;display:grid;place-items:center}
+.vday i{width:7px;height:7px;border-radius:50%;border:1.2px solid var(--mute);transition:background .15s}
+.vday .on i,.verse.full .vday i{background:var(--ink);border-color:var(--ink)}
+.vweek span{width:15px;height:6px;display:grid;place-items:center}
 .vweek i{width:4px;height:4px;border-radius:50%;background:var(--dim)}
 .vweek .on i{background:var(--ink);width:5px;height:5px}.vweek .fut i{background:#2a2a2a}
-.vtext{color:var(--mute);font-size:14px;line-height:1.6;padding:0 0 12px 20px;white-space:pre-wrap}
+.vtext{display:block;color:var(--mute);font-size:14px;line-height:1.6;padding:0 0 14px 29px;white-space:pre-wrap}
 .vedit{display:grid;gap:8px;padding:10px 0 12px}
 .vedit input,.vedit textarea{width:100%;background:#1b1b1b;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:16px;color:var(--ink)}
 .vedit textarea{min-height:90px;resize:vertical;font-size:14px;line-height:1.5}
@@ -156,7 +156,7 @@ let view='today',period='month',detail=null,calM=null,renaming=null,dbDoc=null,s
 const $=id=>document.getElementById(id);
 
 /* ---------- saving & sync (Firebase, see the module script below) ---------- */
-const PEND=LS+'-pending',VER='v19';
+const PEND=LS+'-pending',VER='v20';
 const pending=v=>{try{v?localStorage.setItem(PEND,'1'):localStorage.removeItem(PEND)}catch(e){}};
 const isPending=()=>{try{return localStorage.getItem(PEND)==='1'}catch(e){return false}};
 let cloud=null,synced=false;
@@ -332,7 +332,7 @@ function renderVerses(){
  el.innerHTML=`<div class="chead"><span class="vlabel">Verses</span></div><ul class="list">${vs.map(v=>{
   if(vEditing===v.id)return `<li class="verse editing" data-vid="${esc(v.id)}"><div class="vedit"><input class="vrefin" value="${esc(v.ref)}" placeholder="Reference, e.g. John 3:16" aria-label="Verse reference"><textarea class="vtextin" placeholder="Verse text" aria-label="Verse text">${esc(v.text)}</textarea><div class="row"><button data-vact="del">Delete</button><button data-vact="done">Done</button></div></div></li>`;
   const c=(v.done||{})[tk]||0;
-  return `<li class="verse${v.open?' open':''}${c>=7?' full':''}" data-vid="${esc(v.id)}"><div class="vtop">
+  return `<li class="verse${v.open?' expanded':''}${c>=7?' full':''}" data-vid="${esc(v.id)}"><div class="vtop">
    <button class="vref" data-vact="toggle" aria-expanded="${!!v.open}"><span class="chev">›</span><span>${esc(v.ref)||'Untitled verse'}</span></button>
    <div class="vdots"><div class="vday">${[1,2,3,4,5,6,7].map(n=>`<button data-vact="dot" data-n="${n}" class="${c>=n?'on':''}" aria-label="Said ${n} of 7 times today"><i></i></button>`).join('')}</div>
    <div class="vweek">${week.map((k,i)=>{const d=((v.done||{})[k]||0)>=7;return `<span class="${d?'on':k>tk?'fut':''}" title="${DN[i]}${d?': all 7':''}"><i></i></span>`}).join('')}</div></div>
