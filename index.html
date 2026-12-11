@@ -2,7 +2,7 @@
 <html lang="en" class="wm">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Habit Tracker</title>
 <meta name="claude:search" content="A minimal black and white daily habit checklist. Habits sit under small category labels; tap a habit to check it off for today and it is crossed out, while a row of seven tiny dots on the right shows this week, Monday to Sunday. Tap a habit's dots for its streak, month calendar and year grid, or tap the date for a week, month or year summary with bars. Grab any habit or category name and drag it to reorder, hold it to rename, use the small plus under each category to add a habit, and + Category at the bottom to add a category, like a Workflowy outline with no visible controls.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='32' fill='%23000'/><text x='32' y='44' font-family='Arial,Helvetica,sans-serif' font-weight='700' font-size='36' text-anchor='middle' fill='%23fff'>H</text></svg>">
@@ -116,10 +116,17 @@ html.wm .wrap{position:relative;z-index:1}
 .vtext{cursor:text;display:block;color:var(--mute);font-size:14px;line-height:1.6;padding:0 0 14px;white-space:pre-wrap}
 .vedit{display:grid;gap:8px;padding:10px 0 12px}
 .vedit input,.vedit textarea{width:100%;background:#1b1b1b;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:16px;color:var(--ink)}
-.vedit textarea{min-height:90px;resize:vertical;font-size:14px;line-height:1.5}
+.vedit textarea{min-height:90px;resize:vertical;font-size:16px;line-height:1.5}
 .vedit .row{display:flex;justify-content:space-between}
 .vedit button{color:var(--mute);font-size:13px;padding:6px 0}.vedit button:hover{color:var(--ink)}
 html.wm .cat,html.wm .habit:not(.lift):not(.held):not(.editing){background:transparent}
+/* phones: never wider than the screen, and no zoom-in when typing (iOS zooms on text under 16px) */
+html,body{max-width:100%;overflow-x:hidden}
+input,textarea,select{font-size:16px!important}
+.cname{font-size:16px}
+.wrap{width:100%;padding-left:max(15.3px,env(safe-area-inset-left));padding-right:max(15.3px,env(safe-area-inset-right))}
+.vtext,.name,.vref,.clabel{overflow-wrap:anywhere}
+.vedit input,.vedit textarea{max-width:100%;box-sizing:border-box}
 </style>
 </head>
 <body>
@@ -152,7 +159,7 @@ let view='today',period='month',detail=null,calM=null,renaming=null,dbDoc=null,s
 const $=id=>document.getElementById(id);
 
 /* ---------- saving & sync (Firebase, see the module script below) ---------- */
-const PEND=LS+'-pending',VER='v25';
+const PEND=LS+'-pending',VER='v26';
 const pending=v=>{try{v?localStorage.setItem(PEND,'1'):localStorage.removeItem(PEND)}catch(e){}};
 const isPending=()=>{try{return localStorage.getItem(PEND)==='1'}catch(e){return false}};
 let cloud=null,synced=false;
