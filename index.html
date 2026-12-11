@@ -113,7 +113,7 @@ html.wm .wrap{position:relative;z-index:1}
 .vday .on i,.vweek .on i{background:var(--ink);width:4.4px;height:4.4px}
 .vweek .fut i{background:#2a2a2a}
 .vdots:hover i{background:#666}.vdots:hover .on i{background:var(--ink)}
-.vtext{cursor:text;display:block;color:var(--mute);font-size:16px;line-height:1.55;padding:0 0 14px;white-space:pre-wrap}
+.vtext{cursor:text;display:block;color:var(--ink);font-size:16px;line-height:1.55;padding:0 0 14px;white-space:pre-wrap}
 .vedit{display:grid;gap:8px;padding:10px 0 12px}
 .vedit input,.vedit textarea{width:100%;background:#1b1b1b;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:16px;color:var(--ink)}
 .vedit textarea{min-height:90px;resize:vertical;font-size:16px;line-height:1.5}
@@ -159,7 +159,7 @@ let view='today',period='month',detail=null,calM=null,renaming=null,dbDoc=null,s
 const $=id=>document.getElementById(id);
 
 /* ---------- saving & sync (Firebase, see the module script below) ---------- */
-const PEND=LS+'-pending',VER='v27';
+const PEND=LS+'-pending',VER='v28';
 const pending=v=>{try{v?localStorage.setItem(PEND,'1'):localStorage.removeItem(PEND)}catch(e){}};
 const isPending=()=>{try{return localStorage.getItem(PEND)==='1'}catch(e){return false}};
 let cloud=null,synced=false;
