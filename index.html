@@ -106,7 +106,7 @@ html.wm .wrap{position:relative;z-index:1}
 .vtop{display:flex;align-items:center;gap:12px;min-height:44px}
 .vref{flex:1 1 auto;min-width:0;text-align:left;font-size:16px;padding:9px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:6px}
 .vref.held{background:var(--hi)}
-.vdots{flex:none;display:grid;gap:5px;justify-items:end;padding:10px 0;margin-right:-3px;cursor:pointer}
+.vdots{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;flex:none;display:grid;gap:5px;justify-items:end;padding:10px 0;margin-right:-3px;cursor:pointer}
 .vday,.vweek{display:flex}
 .vday span,.vweek span{width:9.8px;height:5px;display:grid;place-items:center}
 .vday i,.vweek i{width:3.6px;height:3.6px;border-radius:50%;background:var(--dim)}
@@ -152,7 +152,7 @@ let view='today',period='month',detail=null,calM=null,renaming=null,dbDoc=null,s
 const $=id=>document.getElementById(id);
 
 /* ---------- saving & sync (Firebase, see the module script below) ---------- */
-const PEND=LS+'-pending',VER='v23';
+const PEND=LS+'-pending',VER='v24';
 const pending=v=>{try{v?localStorage.setItem(PEND,'1'):localStorage.removeItem(PEND)}catch(e){}};
 const isPending=()=>{try{return localStorage.getItem(PEND)==='1'}catch(e){return false}};
 let cloud=null,synced=false;
@@ -366,6 +366,11 @@ $('verses').addEventListener('keydown',e=>{if(e.target.classList.contains('vrefi
 
 function pressStart(t,x,y,touch){
  if(drag||view!=='today'||detail||t.closest('input,.hist,.del'))return;
+ const vd=t.closest('.vdots');
+ if(vd){const p={kind:'vminus',el:vd.closest('.verse'),hi:vd,x,y,touch,armed:false};
+  p.timer=setTimeout(()=>{if(press!==p)return;p.armed=true;const v=vList().find(x=>x.id===p.el.dataset.vid),k=ago(0);
+   if(v&&v.done&&v.done[k]){if(--v.done[k]<=0)delete v.done[k];save();render();vToast(v);try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}},450);
+  press=p;return}
  const vr=t.closest('.vref');
  if(vr){const p={kind:'verse',el:vr.closest('.verse'),hi:vr,x,y,touch,armed:false};p.timer=setTimeout(()=>{if(press!==p)return;p.armed=true;vr.classList.add('held')},touch?300:500);press=p;return}
  const row=t.closest('.habit:not(.editing)'),lab=t.closest('.clabel');
@@ -378,7 +383,7 @@ function pressMove(x,y,ev){
  if(!press)return;
  if(drag){ev.cancelable&&ev.preventDefault();dragMove(y);return}
  const d=Math.hypot(x-press.x,y-press.y);
- if(press.kind==='verse'){if(d>8)pressCancel();return}
+ if(press.kind==='verse'||press.kind==='vminus'){if(d>8)pressCancel();return}
  if(press.touch&&!press.armed){if(d>8)pressCancel();return}
  if(d>5){ev.cancelable&&ev.preventDefault();startDrag(y)}
 }
@@ -386,6 +391,7 @@ function pressCancel(){if(!press)return;clearTimeout(press.timer);press.hi.class
 function pressEnd(){
  if(!press)return;const p=press;clearTimeout(p.timer);p.hi.classList.remove('held');press=null;
  if(drag){dropDrag();noClickUntil=Date.now()+400}
+ else if(p.armed&&p.kind==='vminus'){noClickUntil=Date.now()+400}
  else if(p.armed&&p.kind==='verse'){noClickUntil=Date.now()+400;vEditing=p.el.dataset.vid;render()}
  else if(p.armed){noClickUntil=Date.now()+400;startRename(p.kind,p.el.dataset.id)}
 }
