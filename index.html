@@ -99,6 +99,30 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 /* Oak watermark test: remove class="wm" from <html> to turn it off */
 html.wm body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.025;background:url("oak.webp") center 55%/min(94vw,600px) auto no-repeat}
 html.wm .wrap{position:relative;z-index:1}
+/* ---------- verses ---------- */
+.vsec{margin-bottom:24px}.vsec:empty{display:none}
+.vlabel{font-size:12.5px;color:var(--mute)}
+.verse{border-bottom:1px solid var(--line)}
+.vtop{display:flex;align-items:center;gap:10px;min-height:46px}
+.vref{flex:1;display:flex;align-items:center;gap:8px;text-align:left;font-size:16px;padding:6px 0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:6px}
+.vref.held{background:var(--hi)}
+.chev{flex:none;width:12px;color:var(--dim);font-size:15px;line-height:1;transition:transform .15s}
+.verse.open .chev{transform:rotate(90deg)}
+.vdots{flex:none;display:grid;gap:1px;justify-items:end}
+.vday,.vweek{display:flex}
+.vday button{width:20px;height:22px;display:grid;place-items:center}
+.vday i{width:9px;height:9px;border-radius:50%;border:1.3px solid var(--mute);transition:background .15s}
+.vday .on i{background:var(--ink);border-color:var(--ink)}
+.verse.full .vday i{background:var(--ink);border-color:var(--ink)}
+.vweek span{width:20px;height:9px;display:grid;place-items:center}
+.vweek i{width:4px;height:4px;border-radius:50%;background:var(--dim)}
+.vweek .on i{background:var(--ink);width:5px;height:5px}.vweek .fut i{background:#2a2a2a}
+.vtext{color:var(--mute);font-size:14px;line-height:1.6;padding:0 0 12px 20px;white-space:pre-wrap}
+.vedit{display:grid;gap:8px;padding:10px 0 12px}
+.vedit input,.vedit textarea{width:100%;background:#1b1b1b;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:16px;color:var(--ink)}
+.vedit textarea{min-height:90px;resize:vertical;font-size:14px;line-height:1.5}
+.vedit .row{display:flex;justify-content:space-between}
+.vedit button{color:var(--mute);font-size:13px;padding:6px 0}.vedit button:hover{color:var(--ink)}
 html.wm .cat,html.wm .habit:not(.lift):not(.held):not(.editing){background:transparent}
 </style>
 </head>
@@ -107,6 +131,7 @@ html.wm .cat,html.wm .habit:not(.lift):not(.held):not(.editing){background:trans
  <header><h1><button id="date" class="title" aria-label="Show summary"></button></h1><span class="score" id="score"></span></header>
  <div class="seg" id="seg" hidden><button data-p="week">Week</button><button data-p="month">Month</button><button data-p="year">Year</button></div>
  <div id="cats"></div>
+ <section id="verses" class="vsec"></section>
  <div class="plus" id="plus"><button id="addc">+ Category</button></div>
  <div class="foot bar2"><span id="status"></span><span class="links"><button id="signin" hidden>Sign in to sync</button><button id="backup">Backup</button><button id="restore">Restore</button></span><input type="file" id="file" accept=".json,application/json" hidden></div>
 </div>
@@ -131,7 +156,7 @@ let view='today',period='month',detail=null,calM=null,renaming=null,dbDoc=null,s
 const $=id=>document.getElementById(id);
 
 /* ---------- saving & sync (Firebase, see the module script below) ---------- */
-const PEND=LS+'-pending',VER='v18';
+const PEND=LS+'-pending',VER='v19';
 const pending=v=>{try{v?localStorage.setItem(PEND,'1'):localStorage.removeItem(PEND)}catch(e){}};
 const isPending=()=>{try{return localStorage.getItem(PEND)==='1'}catch(e){return false}};
 let cloud=null,synced=false;
@@ -201,7 +226,8 @@ function pct(h,from){const t=today(),s=P(startOf(h)),f=from<s?s:from;let n=0,d=0
 function streak(h){const x=today();if(!h.done[key(x)])x.setDate(x.getDate()-1);let n=0;while(h.done[key(x)]){n++;x.setDate(x.getDate()-1)}return n}
 function periodStart(){const t=today();if(period==='week'){t.setDate(t.getDate()-((t.getDay()+6)%7));return t}if(period==='month')return new Date(t.getFullYear(),t.getMonth(),1);return new Date(t.getFullYear(),0,1)}
 
-function render(){
+function render(){renderMain();renderVerses()}
+function renderMain(){
  const tk=ago(0),all=S.cats.flatMap(c=>c.habits),sum=view==='summary';
  $('seg').hidden=!sum;
  document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.p===period));
@@ -235,7 +261,7 @@ function render(){
 
 const catOf=el=>S.cats.find(c=>c.id===el.closest('.cat')?.dataset.id);
 const habitOf=el=>{const c=catOf(el),id=el.closest('.habit')?.dataset.id;return c&&c.habits.find(h=>h.id===id)};
-function toast(msg,undo){lastUndo=undo;$('tmsg').textContent=msg;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,6000)}
+function toast(msg,undo){lastUndo=undo;try{lastVerseUndo=null}catch(e){}$('tmsg').textContent=msg;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,6000)}
 const snap=()=>JSON.stringify(S.cats);
 const findHabit=id=>{for(const c of S.cats){const i=c.habits.findIndex(h=>h.id===id);if(i>=0)return [c,i]}return []};
 
@@ -289,11 +315,50 @@ $('cats').addEventListener('keydown',e=>{
  else{const c=catOf(t),h=habitOf(t);if(!h.name.trim()){commit();return}c.habits.splice(c.habits.indexOf(h)+1,0,n)}
  commit({type:'habit',id:n.id});
 });
-$('undo').onclick=()=>{if(lastUndo){S.cats=JSON.parse(lastUndo);lastUndo=null;renaming=null;render();save()}$('toast').hidden=true};
+$('undo').onclick=()=>{if(lastVerseUndo){S.verses=JSON.parse(lastVerseUndo);lastVerseUndo=null;render();save();$('toast').hidden=true;return}if(lastUndo){S.cats=JSON.parse(lastUndo);lastUndo=null;renaming=null;render();save()}$('toast').hidden=true};
 
 /* ---------- grab a name to drag; hold without moving to rename ---------- */
+/* ---------- verses: reference + hidden text, 7 recitations a day, week row below ---------- */
+let vEditing=null;
+const vList=()=>(S.verses||(S.verses=[]));
+const vOf=el=>vList().find(v=>v.id===el.closest('.verse')?.dataset.vid);
+function renderVerses(){
+ const el=$('verses');
+ if(view!=='today'){el.innerHTML='';return}
+ const tk=ago(0),mon=today();mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+ const week=[0,1,2,3,4,5,6].map(i=>{const d=new Date(mon);d.setDate(d.getDate()+i);return key(d)});
+ const DN=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+ const vs=S.verses||[];
+ el.innerHTML=`<div class="chead"><span class="vlabel">Verses</span></div><ul class="list">${vs.map(v=>{
+  if(vEditing===v.id)return `<li class="verse editing" data-vid="${esc(v.id)}"><div class="vedit"><input class="vrefin" value="${esc(v.ref)}" placeholder="Reference, e.g. John 3:16" aria-label="Verse reference"><textarea class="vtextin" placeholder="Verse text" aria-label="Verse text">${esc(v.text)}</textarea><div class="row"><button data-vact="del">Delete</button><button data-vact="done">Done</button></div></div></li>`;
+  const c=(v.done||{})[tk]||0;
+  return `<li class="verse${v.open?' open':''}${c>=7?' full':''}" data-vid="${esc(v.id)}"><div class="vtop">
+   <button class="vref" data-vact="toggle" aria-expanded="${!!v.open}"><span class="chev">›</span><span>${esc(v.ref)||'Untitled verse'}</span></button>
+   <div class="vdots"><div class="vday">${[1,2,3,4,5,6,7].map(n=>`<button data-vact="dot" data-n="${n}" class="${c>=n?'on':''}" aria-label="Said ${n} of 7 times today"><i></i></button>`).join('')}</div>
+   <div class="vweek">${week.map((k,i)=>{const d=((v.done||{})[k]||0)>=7;return `<span class="${d?'on':k>tk?'fut':''}" title="${DN[i]}${d?': all 7':''}"><i></i></span>`}).join('')}</div></div>
+  </div>${v.open?`<div class="vtext">${esc(v.text)||'No verse text yet. Hold or double-click the reference to add it.'}</div>`:''}</li>`}).join('')}</ul><button class="add" data-vact="add" aria-label="Add verse">+</button>`;
+ if(vEditing){const i=el.querySelector('.vrefin');if(i&&document.activeElement?.closest?.('.vedit')==null){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
+}
+function vDone(){const v=vList().find(x=>x.id===vEditing);vEditing=null;if(v&&!v.ref.trim()&&!v.text.trim())S.verses=vList().filter(x=>x!==v);save();render()}
+$('verses').addEventListener('click',e=>{
+ if(Date.now()<noClickUntil){e.preventDefault();return}
+ const b=e.target.closest('[data-vact]');if(!b)return;
+ const a=b.dataset.vact,v=vOf(b),tk=ago(0);
+ if(a==='add'){if(vEditing)vDone();const n={id:uid(),ref:'',text:'',open:true,done:{}};vList().push(n);vEditing=n.id;render()}
+ else if(a==='toggle'){v.open=!v.open;save();render()}
+ else if(a==='dot'){const n=+b.dataset.n,c=(v.done||(v.done={}))[tk]||0,nc=c>=n?n-1:n;if(nc)v.done[tk]=nc;else delete v.done[tk];save();render()}
+ else if(a==='done')vDone();
+ else if(a==='del'){const u=JSON.stringify(S.verses);S.verses=vList().filter(x=>x!==v);vEditing=null;save();render();toast(`Deleted ${v.ref||'verse'}`,null);lastVerseUndo=u}
+});
+let lastVerseUndo=null;
+$('verses').addEventListener('dblclick',e=>{const r=e.target.closest('.vref');if(r){vEditing=r.closest('.verse').dataset.vid;render()}});
+$('verses').addEventListener('input',e=>{const v=vOf(e.target);if(!v)return;if(e.target.classList.contains('vrefin'))v.ref=e.target.value;else if(e.target.classList.contains('vtextin'))v.text=e.target.value;save()});
+$('verses').addEventListener('keydown',e=>{if(e.target.classList.contains('vrefin')&&e.key==='Enter'){e.preventDefault();e.target.closest('.vedit').querySelector('.vtextin').focus()}if(e.key==='Escape'&&vEditing)vDone()});
+
 function pressStart(t,x,y,touch){
  if(drag||view!=='today'||detail||t.closest('input,.hist,.del'))return;
+ const vr=t.closest('.vref');
+ if(vr){const p={kind:'verse',el:vr.closest('.verse'),hi:vr,x,y,touch,armed:false};p.timer=setTimeout(()=>{if(press!==p)return;p.armed=true;vr.classList.add('held')},touch?300:500);press=p;return}
  const row=t.closest('.habit:not(.editing)'),lab=t.closest('.clabel');
  if(!row&&!lab)return;
  const p={kind:row?'habit':'cat',el:row||lab.closest('.cat'),hi:row||lab,x,y,touch,armed:false};
@@ -304,6 +369,7 @@ function pressMove(x,y,ev){
  if(!press)return;
  if(drag){ev.cancelable&&ev.preventDefault();dragMove(y);return}
  const d=Math.hypot(x-press.x,y-press.y);
+ if(press.kind==='verse'){if(d>8)pressCancel();return}
  if(press.touch&&!press.armed){if(d>8)pressCancel();return}
  if(d>5){ev.cancelable&&ev.preventDefault();startDrag(y)}
 }
@@ -311,6 +377,7 @@ function pressCancel(){if(!press)return;clearTimeout(press.timer);press.hi.class
 function pressEnd(){
  if(!press)return;const p=press;clearTimeout(p.timer);p.hi.classList.remove('held');press=null;
  if(drag){dropDrag();noClickUntil=Date.now()+400}
+ else if(p.armed&&p.kind==='verse'){noClickUntil=Date.now()+400;vEditing=p.el.dataset.vid;render()}
  else if(p.armed){noClickUntil=Date.now()+400;startRename(p.kind,p.el.dataset.id)}
 }
 document.addEventListener('mousedown',e=>{if(e.button||Date.now()-lastTouch<800)return;pressStart(e.target,e.clientX,e.clientY,false)});
