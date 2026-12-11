@@ -152,7 +152,7 @@ let view='today',period='month',detail=null,calM=null,renaming=null,dbDoc=null,s
 const $=id=>document.getElementById(id);
 
 /* ---------- saving & sync (Firebase, see the module script below) ---------- */
-const PEND=LS+'-pending',VER='v22';
+const PEND=LS+'-pending',VER='v23';
 const pending=v=>{try{v?localStorage.setItem(PEND,'1'):localStorage.removeItem(PEND)}catch(e){}};
 const isPending=()=>{try{return localStorage.getItem(PEND)==='1'}catch(e){return false}};
 let cloud=null,synced=false;
@@ -268,7 +268,7 @@ function renderMain(){
 
 const catOf=el=>S.cats.find(c=>c.id===el.closest('.cat')?.dataset.id);
 const habitOf=el=>{const c=catOf(el),id=el.closest('.habit')?.dataset.id;return c&&c.habits.find(h=>h.id===id)};
-function toast(msg,undo){lastUndo=undo;try{lastVerseUndo=null}catch(e){}$('tmsg').textContent=msg;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,6000)}
+function toast(msg,undo){lastUndo=undo;try{lastVerseUndo=null;lastVerseTick=null}catch(e){}$('tmsg').textContent=msg;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,6000)}
 const snap=()=>JSON.stringify(S.cats);
 const findHabit=id=>{for(const c of S.cats){const i=c.habits.findIndex(h=>h.id===id);if(i>=0)return [c,i]}return []};
 
@@ -322,7 +322,7 @@ $('cats').addEventListener('keydown',e=>{
  else{const c=catOf(t),h=habitOf(t);if(!h.name.trim()){commit();return}c.habits.splice(c.habits.indexOf(h)+1,0,n)}
  commit({type:'habit',id:n.id});
 });
-$('undo').onclick=()=>{if(lastVerseUndo){S.verses=JSON.parse(lastVerseUndo);lastVerseUndo=null;render();save();$('toast').hidden=true;return}if(lastUndo){S.cats=JSON.parse(lastUndo);lastUndo=null;renaming=null;render();save()}$('toast').hidden=true};
+$('undo').onclick=()=>{if(lastVerseTick){const v=vList().find(x=>x.id===lastVerseTick),k=ago(0);if(v&&v.done&&v.done[k]){if(--v.done[k]<=0)delete v.done[k];save();render();vToast(v);if(!lastVerseTick)$('toast').hidden=true}else $('toast').hidden=true;return}if(lastVerseUndo){S.verses=JSON.parse(lastVerseUndo);lastVerseUndo=null;render();save();$('toast').hidden=true;return}if(lastUndo){S.cats=JSON.parse(lastUndo);lastUndo=null;renaming=null;render();save()}$('toast').hidden=true};
 
 /* ---------- grab a name to drag; hold without moving to rename ---------- */
 /* ---------- verses: reference + hidden text, 7 recitations a day, week row below ---------- */
@@ -353,11 +353,13 @@ $('verses').addEventListener('click',e=>{
  const a=b.dataset.vact,v=vOf(b),tk=ago(0);
  if(a==='add'){if(vEditing)vDone();const n={id:uid(),ref:'',text:'',open:true,done:{}};vList().push(n);vEditing=n.id;render()}
  else if(a==='toggle'){v.open=!v.open;save();render()}
- else if(a==='tick'){const c=(v.done||(v.done={}))[tk]||0;if(c>=7){toast(`${v.ref||'Verse'}: all 7 done today`,null);return}const u=JSON.stringify(S.verses);v.done[tk]=c+1;save();render();toast(`${v.ref||'Verse'}: ${c+1} of 7`,null);lastVerseUndo=u}
+ else if(a==='tick'){const c=(v.done||(v.done={}))[tk]||0;if(c<7){v.done[tk]=c+1;save();render()}vToast(v)}
  else if(a==='done')vDone();
  else if(a==='del'){const u=JSON.stringify(S.verses);S.verses=vList().filter(x=>x!==v);vEditing=null;save();render();toast(`Deleted ${v.ref||'verse'}`,null);lastVerseUndo=u}
 });
-let lastVerseUndo=null;
+let lastVerseUndo=null,lastVerseTick=null;
+/* the count note's Undo takes one away each time it is tapped */
+function vToast(v){const c=(v.done||{})[ago(0)]||0;toast(`${v.ref||'Verse'}: ${c} of 7${c>=7?' today':''}`,null);lastVerseTick=c>0?v.id:null}
 $('verses').addEventListener('dblclick',e=>{const r=e.target.closest('.vref');if(r){vEditing=r.closest('.verse').dataset.vid;render()}});
 $('verses').addEventListener('input',e=>{const v=vOf(e.target);if(!v)return;if(e.target.classList.contains('vrefin'))v.ref=e.target.value;else if(e.target.classList.contains('vtextin'))v.text=e.target.value;save()});
 $('verses').addEventListener('keydown',e=>{if(e.target.classList.contains('vrefin')&&e.key==='Enter'){e.preventDefault();e.target.closest('.vedit').querySelector('.vtextin').focus()}if(e.key==='Escape'&&vEditing)vDone()});
