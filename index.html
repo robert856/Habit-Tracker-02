@@ -86,7 +86,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 .mhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:4.7px;font-size:12.5px;color:var(--mute)}
 .mhead button{width:35.7px;height:32.1px;color:var(--mute);font-size:16.1px}.mhead button:hover{color:var(--ink)}.mhead button:disabled{opacity:.2;cursor:default}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:9.8px;color:var(--dim)}
-.cal button{height:35.7px;display:grid;place-items:center;gap:0;font-size:9.8px;color:var(--dim)}
+.cal button{height:35.7px;display:grid;place-content:center;justify-items:center;gap:3px;font-size:8.5px;line-height:1;color:var(--dim)}
+.cal button b{font-weight:400;font-variant-numeric:tabular-nums}.cal button:disabled b{color:#333}
 .cal i{display:block;width:10.7px;height:10.7px;border-radius:50%;border:1px solid #444}
 .cal .on i{background:var(--ink);border-color:var(--ink)}
 .cal .tdy i{box-shadow:0 0 0 2.6px #2c2c2c}
@@ -159,7 +160,7 @@ let view='today',period='month',detail=null,calM=null,renaming=null,dbDoc=null,s
 const $=id=>document.getElementById(id);
 
 /* ---------- saving & sync (Firebase, see the module script below) ---------- */
-const PEND=LS+'-pending',VER='v28';
+const PEND=LS+'-pending',VER='v29';
 const pending=v=>{try{v?localStorage.setItem(PEND,'1'):localStorage.removeItem(PEND)}catch(e){}};
 const isPending=()=>{try{return localStorage.getItem(PEND)==='1'}catch(e){return false}};
 let cloud=null,synced=false;
@@ -235,7 +236,7 @@ setInterval(()=>{if(incoming&&!drag&&!renaming&&!press){const r=incoming;incomin
 /* ---------- render ---------- */
 /* ---------- stats ---------- */
 const P=k=>new Date(k+'T00:00');
-function startOf(h){if(h.created)return h.created;const ks=Object.keys(h.done).sort();return ks[0]||ago(0)}
+function startOf(h){const ks=Object.keys(h.done).sort(),c=h.created;if(c&&(!ks[0]||c<=ks[0]))return c;return ks[0]||c||ago(0)}
 function pct(h,from){const t=today(),s=P(startOf(h)),f=from<s?s:from;let n=0,d=0;for(const x=new Date(f);x<=t;x.setDate(x.getDate()+1)){n++;if(h.done[key(x)])d++}return n?Math.round(d/n*100):0}
 function streak(h){const x=today();if(!h.done[key(x)])x.setDate(x.getDate()-1);let n=0;while(h.done[key(x)]){n++;x.setDate(x.getDate()-1)}return n}
 function periodStart(){const t=today();if(period==='week'){t.setDate(t.getDate()-((t.getDay()+6)%7));return t}if(period==='month')return new Date(t.getFullYear(),t.getMonth(),1);return new Date(t.getFullYear(),0,1)}
@@ -465,7 +466,7 @@ function renderSheet(){
  const lead=(calM.getDay()+6)%7,dim=new Date(calM.getFullYear(),calM.getMonth()+1,0).getDate();
  let cal=['M','T','W','T','F','S','S'].map(d=>`<span>${d}</span>`).join('')+'<span></span>'.repeat(lead);
  for(let d=1;d<=dim;d++){const x=new Date(calM.getFullYear(),calM.getMonth(),d),k=key(x),fut=x>t;
-  cal+=`<button data-day="${k}" class="${h.done[k]?'on':''}${k===tk?' tdy':''}" ${fut?'disabled':''} aria-label="${x.toLocaleDateString(undefined,{month:'short',day:'numeric'})}${h.done[k]?', done':''}" aria-pressed="${!!h.done[k]}"><i></i></button>`}
+  cal+=`<button data-day="${k}" class="${h.done[k]?'on':''}${k===tk?' tdy':''}" ${fut?'disabled':''} aria-label="${x.toLocaleDateString(undefined,{month:'short',day:'numeric'})}${h.done[k]?', done':''}" aria-pressed="${!!h.done[k]}"><i></i><b aria-hidden="true">${d}</b></button>`}
  let yr='<i class="no"></i>'.repeat((y0.getDay()+6)%7);
  for(const x=new Date(y0);x.getFullYear()===t.getFullYear();x.setDate(x.getDate()+1)){const k=key(x);yr+=`<i class="${x>t?'fut':h.done[k]?'on':''}" title="${k}"></i>`}
  const atNow=calM.getFullYear()===t.getFullYear()&&calM.getMonth()===t.getMonth();
